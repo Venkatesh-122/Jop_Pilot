@@ -1,0 +1,14 @@
+# The build context holds only what the Dockerfile copies. Above all, .env (secrets) and
+# the local virtualenv must never end up in an image.
+.env
+.venv
+.git
+.claude
+docker
+tests
+**/__pycache__
+**/*.py[cod]
+*.egg-info
+.mypy_cache
+.ruff_cache
+.pytest_cache

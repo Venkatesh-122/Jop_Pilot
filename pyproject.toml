@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jobpilot"
+version = "0.1.0"
+description = "Conversational job-search agent: LLM tool calling over Postgres full-text search."
+requires-python = ">=3.11"
+# Lower bounds are the versions this project is developed and tested with; upper bounds
+# stop a future major release from changing behaviour underneath us.
+dependencies = [
+    "fastapi>=0.165,<1",
+    "uvicorn[standard]>=0.56,<1",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "sqlalchemy[asyncio]>=2.1,<2.2",
+    "asyncpg>=0.32,<1",
+    "alembic>=1.20,<2",
+    "anthropic>=2.17,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2,<10",
+    "pytest-asyncio>=1.5,<2",
+    "httpx>=0.29,<1",
+    "ruff>=0.17",
+    "mypy>=2.4",
+]
+
+[tool.setuptools.packages.find]
+include = ["jobpilot*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM", "ASYNC", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Reference data tables read better one record per line.
+"scripts/generate_jobs_csv.py" = ["E501"]
+"tests/integration/dataset.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+markers = [
+    "db: needs the Postgres test database (TEST_DATABASE_URL); skip with -m 'not db'",
+]
+# One event loop for the whole run: the session-wide engine's asyncpg connections belong
+# to the loop that opened them, so tests and fixtures must all share it.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+# A warning is a bug report from a library; fail on it instead of scrolling past it.
+filterwarnings = ["error"]

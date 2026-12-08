@@ -1,0 +1,4 @@
+# Normalise line endings so files mounted into Linux containers behave on Windows checkouts.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

@@ -1,0 +1,66 @@
+name: jobpilot
+
+# Three services:
+#   db       PostgreSQL 16. Local development and the tests use it directly, too.
+#   migrate  One-off: `alembic upgrade head`, then exits.
+#   api      The FastAPI app. Starts only after the migrations have succeeded.
+#
+#   docker compose up -d --build                                              # db + migrate + api
+#   docker compose run --rm api python scripts/seed.py --csv data/jobs.csv    # load the jobs CSV
+
+# Shared by migrate and api: same image, same settings.
+x-app: &app
+  build: .
+  image: jobpilot-api:local
+  env_file:
+    - path: .env
+      required: false # a fresh clone runs without one
+  environment:
+    # Inside the compose network the database is the `db` service, not localhost.
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-jobpilot}:${POSTGRES_PASSWORD:-jobpilot}@db:5432/${POSTGRES_DB:-jobpilot}
+    # Without an API key the stack still runs, on the offline stand-in. Set
+    # LLM_PROVIDER=anthropic and ANTHROPIC_API_KEY in .env to use Claude.
+    LLM_PROVIDER: ${LLM_PROVIDER:-offline}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jobpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jobpilot}
+      POSTGRES_DB: ${POSTGRES_DB:-jobpilot}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once, on first start with an empty volume: creates the test database.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true # a one-off job, not a server
+    restart: "no"
+
+  api:
+    <<: *app
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pgdata:
