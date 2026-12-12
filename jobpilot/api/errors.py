@@ -12,6 +12,8 @@ LLM provider's error text, stack traces) are logged, never returned.
 | request validation                | 422    | validation_error       |
 | UserNotFoundError                 | 404    | user_not_found         |
 | ConversationNotFoundError         | 404    | conversation_not_found |
+| JobNotFoundError                  | 404    | job_not_found          |
+| JobClosedError                    | 409    | job_closed             |
 | LLMRateLimitError                 | 503    | llm_rate_limited (+ Retry-After) |
 | LLMUnavailableError               | 502    | llm_unavailable        |
 | LLMTimeoutError                   | 504    | llm_timeout            |
@@ -57,6 +59,14 @@ class ErrorBody(BaseModel):
 class ErrorResponse(BaseModel):
     error: ErrorBody
     request_id: str | None = None
+
+
+class JobNotFoundError(Exception):
+    """No job has the requested id."""
+
+
+class JobClosedError(Exception):
+    """The job is no longer open, so it cannot be saved."""
 
 
 class TurnTimeoutError(Exception):
@@ -110,6 +120,14 @@ def install_error_handlers(app: FastAPI) -> None:
         return error_response(
             404, "conversation_not_found", "No conversation with that id exists for this user."
         )
+
+    @app.exception_handler(JobNotFoundError)
+    async def _job_not_found(request: Request, exc: JobNotFoundError) -> JSONResponse:
+        return error_response(404, "job_not_found", "No job with that id exists.")
+
+    @app.exception_handler(JobClosedError)
+    async def _job_closed(request: Request, exc: JobClosedError) -> JSONResponse:
+        return error_response(409, "job_closed", "This job is closed, so it cannot be saved.")
 
     @app.exception_handler(TurnTimeoutError)
     async def _turn_timeout(request: Request, exc: TurnTimeoutError) -> JSONResponse:

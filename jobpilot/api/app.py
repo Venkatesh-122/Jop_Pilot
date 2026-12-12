@@ -24,7 +24,7 @@ from jobpilot.agent.tools import build_tool_registry
 from jobpilot.api.deps import AppServices
 from jobpilot.api.errors import install_error_handlers
 from jobpilot.api.middleware import RequestContextMiddleware
-from jobpilot.api.routes import chat, health, users
+from jobpilot.api.routes import chat, health, jobs, users, web
 from jobpilot.config import Settings, get_settings
 from jobpilot.db.session import build_engine, build_session_factory
 from jobpilot.llm.factory import build_llm_client
@@ -84,4 +84,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(chat.router)
     app.include_router(users.router)
+    app.include_router(jobs.router)
+    app.include_router(web.router)
+    app.mount("/static", web.WebFiles(directory=web.WEB_DIR), name="static")
     return app

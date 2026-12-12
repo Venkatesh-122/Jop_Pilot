@@ -32,6 +32,10 @@ dev = [
 [tool.setuptools.packages.find]
 include = ["jobpilot*"]
 
+# The web page is not Python code, so it has to be listed to be installed with the package.
+[tool.setuptools.package-data]
+jobpilot = ["web/*"]
+
 [tool.ruff]
 line-length = 110
 target-version = "py311"

@@ -1,5 +1,8 @@
 # JobPilot
 
+**Live demo: https://jop-pilot.onrender.com** (free hosting: the first visit can take about a
+minute while the server wakes up). It runs in offline mode, a keyword search without an LLM.
+
 A conversational job-search agent. You chat with it; an LLM (Claude) decides which tools to
 call - search jobs, read a posting, save a job, list saved jobs, update your profile - and
 answers with a validated JSON reply. Jobs live in PostgreSQL with full-text search.
@@ -65,7 +68,8 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 `docker compose up` starts three services: `db` (Postgres), `migrate` (runs
 `alembic upgrade head` once, then exits) and `api` (starts only after the migrations
-succeeded). API docs: http://127.0.0.1:8000/docs
+succeeded). Then open http://127.0.0.1:8000 for the web page, or http://127.0.0.1:8000/docs
+for the API docs.
 
 Without an API key the stack runs on the **offline** stand-in (a fixed search-and-list
 reply, no LLM). To use Claude, set in `.env`:
@@ -91,12 +95,23 @@ docker compose up -d db
 
 Chat from the terminal: `.\.venv\Scripts\python.exe scripts/chat_cli.py --provider offline`
 
+## Web page
+
+`jobpilot/web/` holds one page in plain HTML, CSS and JavaScript (no framework, no build
+step), served by the API at `/`. It chats with the agent, shows the jobs in each reply, opens
+the full posting, and saves or removes jobs. There is no login: the page asks `/demo-user`
+who it is, so every visitor shares the seeded demo user.
+
 ## API
 
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/chat` | One turn. Body: `user_id`, `message`, optional `conversation_id` (omit to start a new one). |
 | GET | `/users/{id}/saved-jobs` | Saved jobs, newest first (`limit` 1-50, `offset`). |
+| PUT | `/users/{id}/saved-jobs/{job_id}` | Save a job. Safe to repeat. 409 if the job is closed. |
+| DELETE | `/users/{id}/saved-jobs/{job_id}` | Remove a saved job. Safe to repeat. |
+| GET | `/jobs/{id}` | One job posting in full. |
+| GET | `/demo-user` | The demo user the web page acts as. |
 | GET | `/health` | Database check (never calls the LLM). 503 if the database is down. |
 
 Every error has one shape, and every response carries `X-Request-ID`:
@@ -120,7 +135,7 @@ POST /chat {"user_id": 4, "message": "remote python backend jobs"}
   - Associate Backend Developer at Pinecove Software Services (remote)
   - Junior Backend Developer at Saffronleaf Health (remote)",
   "job_ids": [401, 214, 261],
-  "follow_up_question": "Want me to narrow these down by location or salary?"},
+  "follow_up_question": "Want other results? Send another job title or skill."},
  "meta": {"outcome": "answered", "steps": 2, "tool_calls": 1}}
 ```
 
@@ -144,7 +159,7 @@ you> I also know Kubernetes, remember that
 
 ```powershell
 docker compose up -d db
-.\.venv\Scripts\python.exe -m pytest                # 103 tests, ~16 s, no network
+.\.venv\Scripts\python.exe -m pytest                # 108 tests, no network
 .\.venv\Scripts\python.exe -m pytest -m "not db"    # unit tests only, no database
 ```
 

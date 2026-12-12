@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +59,12 @@ class SavedJobRepository:
         if existing is None:  # deleted between the two statements; vanishingly rare
             raise LookupError(f"saved job ({user_id}, {job_id}) disappeared during save")
         return SaveOutcome(created=False, saved_at=existing)
+
+    async def remove(self, user_id: int, job_id: int) -> None:
+        """Idempotent: removing a job that is not saved does nothing."""
+        await self._session.execute(
+            delete(SavedJob).where(SavedJob.user_id == user_id, SavedJob.job_id == job_id)
+        )
 
     async def list_for_user(self, user_id: int, *, limit: int = 20, offset: int = 0) -> SavedJobPage:
         """Newest first; reads ix_saved_jobs_user_id_created_at in index order."""

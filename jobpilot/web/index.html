@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Describe the job you want and JobPilot finds matching postings.">
+  <title>JobPilot: job search by chat</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <!-- "defer" runs the script after the page below has been read. -->
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+
+  <header>
+    <h1>JobPilot</h1>
+    <nav>
+      <button type="button" id="new-chat">New chat</button>
+      <!-- Only shown on narrow screens, where the saved jobs do not fit beside the chat. -->
+      <button type="button" id="toggle-saved" aria-expanded="false" aria-controls="saved-panel">Saved</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="chat" aria-label="Chat">
+      <!-- app.js adds the messages here. role="log" lets screen readers announce new ones. -->
+      <div id="messages" role="log">
+        <div id="welcome">
+          <h2>What job are you looking for?</h2>
+          <p id="mode-note">Type a job title, a skill, or both.</p>
+          <div id="examples">
+            <button type="button">remote python backend jobs</button>
+            <button type="button">react frontend internship</button>
+            <button type="button">machine learning engineer</button>
+          </div>
+        </div>
+      </div>
+
+      <form id="chat-form">
+        <label for="message" class="visually-hidden">Your message</label>
+        <input id="message" type="text" maxlength="4000" required autocomplete="off"
+               placeholder="Job title or skill">
+        <button type="submit" id="send">Send</button>
+      </form>
+    </section>
+
+    <aside id="saved-panel" aria-label="Saved jobs">
+      <h2>Saved jobs</h2>
+      <p id="saved-empty">Nothing saved yet. Press Save on a job to keep it here.</p>
+      <ul id="saved-list"></ul>
+
+      <h2>Searching as</h2>
+      <p id="profile">Loading the demo profile…</p>
+      <p class="note">
+        This is a public demo. Every visitor shares this one profile, and messages are stored,
+        so don't type anything private. The jobs and companies are made-up sample data.
+      </p>
+      <p class="note"><a href="/docs">API documentation</a></p>
+    </aside>
+  </main>
+
+  <!-- One job in full. app.js fills it in and opens it. -->
+  <dialog id="job-dialog" aria-labelledby="job-title">
+    <div id="job-content"></div>
+  </dialog>
+
+</body>
+</html>

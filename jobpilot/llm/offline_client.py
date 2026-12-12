@@ -50,7 +50,7 @@ class OfflineLLMClient:
         payload = {
             "message": message,
             "job_ids": job_ids,
-            "follow_up_question": "Want me to narrow these down by location or salary?" if job_ids else None,
+            "follow_up_question": "Want other results? Send another job title or skill." if job_ids else None,
         }
         return LLMResponse(
             text=json.dumps(payload), tool_calls=(), stop_reason=StopReason.END_TURN, model="offline"

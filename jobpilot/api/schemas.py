@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -61,6 +62,21 @@ class SavedJobsResponse(BaseModel):
     limit: int
     offset: int
     items: list[SavedJobItem]
+
+
+class SaveJobResponse(BaseModel):
+    job_id: int
+    already_saved: bool
+    saved_at: datetime
+
+
+class DemoUserResponse(BaseModel):
+    """The shared user the public web page acts as."""
+
+    user_id: int
+    full_name: str | None
+    headline: str | None
+    skills: list[str]
 
 
 class HealthResponse(BaseModel):
