@@ -5,8 +5,8 @@ Tools and API code import only this module. The Postgres full-text implementatio
 caller, because every implementation satisfies the `SearchService` protocol and
 accepts and returns these models.
 
-The filter model doubles as the `search_jobs` tool's argument schema (step d), so its
-field descriptions are written for the LLM as much as for developers.
+The filter model doubles as the `search_jobs` tool's argument schema, so its field
+descriptions are written for the LLM as much as for developers.
 """
 
 from __future__ import annotations

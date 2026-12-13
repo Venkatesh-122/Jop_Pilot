@@ -5,7 +5,8 @@ minute while the server wakes up). It runs in offline mode, a keyword search wit
 
 A conversational job-search agent. You chat with it; an LLM (Claude) decides which tools to
 call - search jobs, read a posting, save a job, list saved jobs, update your profile - and
-answers with a validated JSON reply. Jobs live in PostgreSQL with full-text search.
+answers with a validated JSON reply. Jobs live in PostgreSQL with full-text search. The 400
+jobs and 40 companies in `data/jobs.csv` are made-up sample data.
 
 Stack: Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2 (async) + Alembic, PostgreSQL 16,
 pytest, Docker.
@@ -52,27 +53,30 @@ sequenceDiagram
         T-->>L: result (or structured error, one retry)
     end
     M-->>L: final JSON {message, job_ids, follow_up_question}
-    L->>L: validate; one repair attempt if invalid
+    L->>L: validate, with one repair attempt if invalid
     S->>DB: store assistant reply (commit)
     S-->>C: reply + meta
 ```
 
 ## Quick start (Docker)
 
-```powershell
-Copy-Item .env.example .env
+These commands work in PowerShell and in a macOS or Linux shell:
+
+```
+git clone https://github.com/Venkatesh-122/Jop_Pilot.git
+cd Jop_Pilot
+cp .env.example .env
 docker compose up -d --build
 docker compose run --rm api python scripts/seed.py --csv data/jobs.csv
-Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
 `docker compose up` starts three services: `db` (Postgres), `migrate` (runs
 `alembic upgrade head` once, then exits) and `api` (starts only after the migrations
-succeeded). Then open http://127.0.0.1:8000 for the web page, or http://127.0.0.1:8000/docs
-for the API docs.
+succeeded). The last command loads the sample jobs and creates the demo user. Then open
+http://127.0.0.1:8000 for the web page, or http://127.0.0.1:8000/docs for the API docs.
 
-Without an API key the stack runs on the **offline** stand-in (a fixed search-and-list
-reply, no LLM). To use Claude, set in `.env`:
+`.env.example` selects the **offline** stand-in (a fixed search-and-list reply, no LLM), so
+no API key is needed. To use Claude, set these in `.env` and run `docker compose up -d` again:
 
 ```
 LLM_PROVIDER=anthropic
@@ -84,16 +88,46 @@ login, so Docker needs the key.)
 
 ## Local development
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-docker compose up -d db
-.\.venv\Scripts\alembic.exe upgrade head
-.\.venv\Scripts\python.exe scripts/seed.py --csv data/jobs.csv
-.\.venv\Scripts\python.exe -m uvicorn jobpilot.api.app:create_app --factory --port 8000
+Needs Python 3.11 or newer, and Docker for the database. Create and activate a virtual
+environment:
+
+```
+python3 -m venv .venv && source .venv/bin/activate      # macOS, Linux
+python -m venv .venv; .\.venv\Scripts\Activate.ps1      # Windows PowerShell
 ```
 
-Chat from the terminal: `.\.venv\Scripts\python.exe scripts/chat_cli.py --provider offline`
+(If PowerShell blocks the activation script, run
+`Set-ExecutionPolicy -Scope Process RemoteSigned` first.)
+
+Then, in the same terminal:
+
+```
+pip install -e ".[dev]"
+cp .env.example .env            # skip this if you already have a .env
+docker compose up -d --wait db
+docker compose stop api
+alembic upgrade head
+python scripts/seed.py --csv data/jobs.csv
+uvicorn jobpilot.api.app:create_app --factory --port 8000
+```
+
+`docker compose stop api` frees port 8000 if the quick start is still running. To chat from
+the terminal instead of the browser: `python scripts/chat_cli.py --provider offline`
+
+## Project layout
+
+| Path | What is in it |
+|---|---|
+| `jobpilot/agent/` | The agent loop, the five tools, memory, prompts and reply validation |
+| `jobpilot/llm/` | The `LLMClient` interface with the Claude, offline and fake clients, and retries |
+| `jobpilot/search/` | The `SearchService` interface and Postgres full-text search |
+| `jobpilot/api/` | FastAPI app, routes, error handling, request ids |
+| `jobpilot/db/`, `jobpilot/repositories/` | SQLAlchemy models, sessions and data access |
+| `jobpilot/ingest/` | CSV cleaning and the repeatable load into Postgres |
+| `jobpilot/web/` | The web page |
+| `migrations/` | Alembic migrations |
+| `scripts/` | Seed, terminal chat and search, sample-data generator, SQL checks |
+| `tests/` | Unit and integration tests |
 
 ## Web page
 
@@ -128,13 +162,13 @@ Provider details are logged, never returned.
 **Real output, offline mode** (`docker compose up`, no key):
 
 ```
-POST /chat {"user_id": 4, "message": "remote python backend jobs"}
+POST /chat {"user_id": 1, "message": "remote python backend jobs"}
 
 {"reply": {"message": "Offline mode (no LLM): 301 jobs matched. Top results:
   - Backend Engineer at Silverpine Data (remote)
   - Associate Backend Developer at Pinecove Software Services (remote)
   - Junior Backend Developer at Saffronleaf Health (remote)",
-  "job_ids": [401, 214, 261],
+  "job_ids": [399, 212, 259],
   "follow_up_question": "Want other results? Send another job title or skill."},
  "meta": {"outcome": "answered", "steps": 2, "tool_calls": 1}}
 ```
@@ -147,20 +181,22 @@ you> Find remote Python backend jobs paying at least 12 LPA
 bot> {"message": "3 remote roles match: ...", "job_ids": [...], "follow_up_question": "Any preferred company size?"}
 
 you> Save the second one
-     -> save_job(user_id=4, job_id=<second id from the previous reply, kept in memory>)
+     -> save_job(user_id=1, job_id=<second id from the previous reply, kept in memory>)
 bot> {"message": "Saved ... to your list.", "job_ids": [...], "follow_up_question": null}
 
 you> I also know Kubernetes, remember that
-     -> update_profile(user_id=4, fields={skills: [..., "Kubernetes"]})
+     -> update_profile(user_id=1, fields={skills: [..., "Kubernetes"]})
      (the next turn's system prompt is rebuilt from the updated profile)
 ```
 
 ## Tests
 
-```powershell
-docker compose up -d db
-.\.venv\Scripts\python.exe -m pytest                # 108 tests, no network
-.\.venv\Scripts\python.exe -m pytest -m "not db"    # unit tests only, no database
+With the virtual environment from "Local development" active:
+
+```
+docker compose up -d --wait db
+pytest                  # 108 tests; needs the database, makes no calls to an LLM
+pytest -m "not db"      # the 65 unit tests, no database
 ```
 
 Unit tests drive the agent loop with a scripted `FakeLLMClient`. Integration tests use the

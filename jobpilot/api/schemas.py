@@ -24,9 +24,9 @@ class ChatRequest(BaseModel):
         extra="forbid",
         json_schema_extra={
             "examples": [
-                {"user_id": 4, "message": "Find remote Python backend jobs paying at least 12 LPA"},
+                {"user_id": 1, "message": "Find remote Python backend jobs paying at least 12 LPA"},
                 {
-                    "user_id": 4,
+                    "user_id": 1,
                     "message": "Save the second one",
                     "conversation_id": "3b0f6a2e-5c1d-4f7a-9e2b-8d4c1a7f6e10",
                 },

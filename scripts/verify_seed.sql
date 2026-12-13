@@ -41,7 +41,7 @@ ORDER BY array_position(ARRAY['internship', 'entry', 'mid', 'senior', 'lead'], e
 -- OR query + ts_rank: rank grows with each matched term, weighted by where it matched
 -- (title = A outranks description = C). An AND query ranked by proximity scores almost
 -- everything ~0 here, because the title and description sit far apart in the document.
--- The production ranking is designed in the search service (step c).
+-- The production ranking lives in jobpilot/search/postgres_fts.py.
 SELECT j.id, j.title, c.name AS company, j.work_mode,
        round(ts_rank(j.search_vector, q)::numeric, 3) AS rank
 FROM jobs j

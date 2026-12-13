@@ -1,6 +1,7 @@
 """ORM models: the source of truth for the schema.
 
-Alembic migrations mirror these definitions; `alembic check` fails CI if they drift.
+Alembic migrations mirror these definitions; tests/integration/test_migrations.py fails
+if they drift.
 
 Conventions used throughout:
   * BIGINT identity keys for high-volume tables, so ids never run out.
